@@ -140,7 +140,7 @@ async function start(){
   $('hdr').hidden=false;$('who').textContent=me.name;
   view=store.get('tm_view_'+me.role)||(me.role==='coordinator'||me.role==='manager'?'week':'today');
   try{staff=await rpc('staff_list')}catch(e){}
-  render();pollNotifs();
+  render();pollNotifs();enablePush(false);
 }
 
 /* ---------- ניווט ---------- */
@@ -159,9 +159,10 @@ function render(){
   const top=(me.role==='instructor')
     ? `<div class="big"><button class="${view==='today'?'b1':'b2'}" data-v="today">משימות היום</button><button class="${view==='myweek'?'b1':'b2'}" data-v="myweek">כל השבוע</button></div>`
     : `<div class="tabs">${tabs.map(([k,n])=>`<button data-v="${k}" class="${k===view?'on':''}">${n}</button>`).join('')}</div>`;
-  $('app').innerHTML=top+(canCreate()?`<div class="acts" style="margin:0 0 12px"><button class="b1" id="newTask">+ משימה חדשה</button></div>`:'')+'<div id="body"><p class="empty">טוען…</p></div>';
+  $('app').innerHTML=pushBanner()+top+(canCreate()?`<div class="acts" style="margin:0 0 12px"><button class="b1" id="newTask">+ משימה חדשה</button></div>`:'')+'<div id="body"><p class="empty">טוען…</p></div>';
   $('app').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;store.set('tm_view_'+me.role,view);render()});
   if($('newTask')) $('newTask').onclick=()=>taskForm();
+  if($('pushOn')) $('pushOn').onclick=async()=>{const ok=await enablePush(true);toast(ok?'מעולה, התראות פעילות':'ההתראות לא הופעלו');render()};
   ({today:()=>showMine(0),myweek:()=>showMine(1),week:showWeek,asked:showAsked,recurring:showRecurring,shifts:showShifts,staff:showStaff,residents:showResidents})[view]();
 }
 
@@ -370,31 +371,45 @@ function resForm(r){
 }
 
 /* ---------- התראות ---------- */
-let lastSeen=store.get('tm_seen')||0;
 async function pollNotifs(){
   if(!me) return;
   try{
     notifs=await call('get_notifications');
     const unread=notifs.filter(n=>!n.read_at);
     $('cnt').hidden=!unread.length;$('cnt').textContent=unread.length;
-    const fresh=unread.filter(n=>n.id>lastSeen);
-    if(fresh.length){
-      lastSeen=Math.max(...fresh.map(n=>n.id));store.set('tm_seen',lastSeen);
-      if('Notification' in window&&Notification.permission==='granted'){
-        const reg=await navigator.serviceWorker?.getRegistration?.();
-        fresh.slice(0,3).forEach(n=>reg?reg.showNotification('משימות הצוות',{body:n.message,icon:'icon.svg'}):new Notification('משימות הצוות',{body:n.message}));
-      }
-    }
   }catch(e){}
   clearTimeout(pollNotifs._h);pollNotifs._h=setTimeout(pollNotifs,60000);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me){pollNotifs();render()}});
+const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent), standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+async function enablePush(ask){
+  if(!pushOk()) return false;
+  try{
+    if(ask&&Notification.permission==='default') await Notification.requestPermission();
+    if(Notification.permission!=='granted') return false;
+    const reg=await navigator.serviceWorker.ready;
+    const key=await rpc('get_push_key'); if(!key) return false;
+    const pad='='.repeat((4-key.length%4)%4), raw=atob((key+pad).replace(/-/g,'+').replace(/_/g,'/'));
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0))});
+    await call('save_push',{p_sub:sub.toJSON()});
+    return true;
+  }catch(e){return false}
+}
+function pushBanner(){
+  const need=pushOk()?Notification.permission==='default':(isIOS&&!standalone);
+  if(!need) return '';
+  return isIOS&&!standalone
+    ? `<div class="card" style="background:var(--pale)"><div class="tt">🔔 כדי לקבל התראות בטלפון</div><div class="meta">באייפון: לחצו על כפתור השיתוף, ואז "הוסף למסך הבית". אחר כך פתחו את האפליקציה מהסמל במסך הבית.</div></div>`
+    : `<div class="card" style="background:var(--pale)"><div class="tt">🔔 לקבל התראה כשמגיעה משימה?</div><div class="acts"><button class="b1" id="pushOn">כן, להפעיל התראות</button></div></div>`;
+}
 $('bell').onclick=async()=>{
   openSheet(`<h2>התראות</h2>${'Notification' in window&&Notification.permission!=='granted'?'<div class="acts" style="margin-bottom:10px"><button class="b2" id="perm">🔔 לקבל התראות בטלפון</button></div>':''}
    ${notifs.map(n=>`<div class="notif ${n.read_at?'':'new'}">${esc(n.message)}<div class="meta">${new Date(n.created_at).toLocaleString('he-IL')}</div></div>`).join('')||'<p class="empty">אין התראות</p>'}
    <div class="acts"><button class="b2" id="bX" style="flex:1">סגירה</button></div>`);
   $('bX').onclick=closeSheet;
-  if($('perm')) $('perm').onclick=async()=>{try{await Notification.requestPermission();toast(Notification.permission==='granted'?'מעולה, התראות פעילות':'ההתראות לא אושרו')}catch(e){}};
+  if($('perm')) $('perm').onclick=async()=>{const ok=await enablePush(true);toast(ok?'מעולה, התראות פעילות':'ההתראות לא הופעלו');closeSheet()};
   try{await call('mark_read');$('cnt').hidden=true}catch(e){}
 };
 $('menu').onclick=()=>{
