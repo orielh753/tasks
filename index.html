@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>משימות הצוות</title>
+<meta name="theme-color" content="#1240e0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="משימות">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%231240e0'/%3E%3Cpath d='M28 52l14 14 30-32' stroke='white' stroke-width='10' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--blue:#1240e0;--ink:#0b1430;--pale:#eef2ff;--line:#d9e0f5;--ok:#0f9d58;--late:#e0244d;--bg:#fff;--soft:#f6f8ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.5 Heebo,Arial,sans-serif}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:700}
+.b1{background:var(--blue);color:#fff}.b2{background:var(--pale);color:var(--blue)}.b3{background:#fff;color:var(--late);border:1px solid var(--line)}
+input,select,textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;color:var(--ink)}
+textarea{min-height:80px}
+label{display:block;font-weight:500;margin:12px 0 4px}
+:focus-visible{outline:3px solid #ff2e7e;outline-offset:2px}
+header{background:var(--blue);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header h1{font-size:20px;margin:0;flex:1;font-weight:800}
+header button{background:rgba(255,255,255,.15);color:#fff;min-width:44px;padding:0 12px;position:relative}
+.dot{position:absolute;top:4px;left:4px;background:#ff2e7e;color:#fff;border-radius:99px;font-size:12px;min-width:20px;height:20px;line-height:20px;text-align:center;padding:0 5px}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px}
+.tabs button{flex:none;background:#fff;color:var(--ink);border:1px solid var(--line)}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.big button{min-height:72px;font-size:20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.task{display:flex;gap:12px;align-items:flex-start}
+.task .chk{flex:none;width:44px;height:44px;border-radius:50%;border:3px solid var(--line);background:#fff;padding:0;font-size:22px;color:#fff}
+.task.done .chk{background:var(--ok);border-color:var(--ok)}
+.task.done .tt{text-decoration:line-through;opacity:.6}
+.task .body{flex:1}
+.tt{font-weight:700;font-size:17px}
+.meta{font-size:14px;color:#4a5578}
+.late{color:var(--late);font-weight:700}
+.day h3{margin:18px 0 8px;font-size:18px}
+.shift{display:inline-block;background:var(--pale);color:var(--blue);border-radius:8px;padding:2px 8px;font-size:14px;font-weight:500}
+.shift.off{background:#ffe3ea;color:var(--late)}
+.grid{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:16px}
+.grid table{border-collapse:collapse;width:100%;min-width:760px}
+.grid th,.grid td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:8px;vertical-align:top;text-align:right}
+.grid th{background:var(--ink);color:#fff;font-weight:500;font-size:14px}
+.grid td:first-child{font-weight:700;background:var(--pale);width:110px}
+.mini{display:block;width:100%;text-align:right;background:var(--soft);color:var(--ink);border-radius:8px;padding:6px 8px;margin-bottom:4px;font-weight:500;font-size:14px;min-height:0;line-height:1.3}
+.mini.done{background:#e3f6ea;text-decoration:line-through}
+.mini.late{background:#ffe3ea}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.days{display:flex;flex-wrap:wrap;gap:6px}
+.days label{margin:0;display:flex;align-items:center;gap:4px;background:var(--pale);border-radius:10px;padding:6px 10px;font-weight:500}
+.days input{width:auto}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.note{border-top:1px solid var(--line);padding:8px 0}
+audio{width:100%;margin-top:6px}
+.sheet{position:fixed;inset:0;background:rgba(11,20,48,.5);display:none;z-index:10;align-items:flex-end;justify-content:center}
+.sheet.show{display:flex}
+.sheet .in{background:#fff;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px}
+.sheet h2{margin:0 0 6px;font-size:22px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:12px;display:none;z-index:20}
+.login{max-width:420px;margin:40px auto}
+.login h2{font-size:32px;line-height:1.1;margin:0 0 6px}
+.empty{color:#4a5578;text-align:center;padding:30px 0}
+.notif{padding:10px 0;border-bottom:1px solid var(--line)}
+.notif.new{font-weight:700}
+.rec{background:var(--late);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header id="hdr" hidden>
+  <h1 id="who">משימות הצוות</h1>
+  <button id="bell" aria-label="התראות">🔔<span class="dot" id="cnt" hidden></span></button>
+  <button id="menu" aria-label="תפריט">☰</button>
+</header>
+<main id="app"><p class="empty">טוען…</p></main>
+<div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
+<div id="toast"></div>
+<script>
+{
+const URL_='https://dibqlsdwgnnrwayxmskg.supabase.co', KEY='sb_publishable_c6urr1uE0TgVNAQdyRJU0Q_Ii8M2h9Q';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+const ROLES={coordinator:'רכזת (נותנת משימות)',manager:'מנהלת',requester:'מבקש/ת משימות',instructor:'מדריך/ה'};
+let me=null, pin='', staff=[], view='today', notifs=[];
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+async function rpc(fn,args={}){
+  const r=await fetch(URL_+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});
+  const t=await r.text(); let d=null; try{d=t?JSON.parse(t):null}catch(e){}
+  if(!r.ok) throw new Error(d?.message||'שגיאה בחיבור');
+  return d;
+}
+const call=(fn,args={})=>rpc(fn,{p_id:me.id,p_pin:pin,...args});
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2500)}
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const weekStart=()=>{const d=today();return addD(d,-d.getDay())};
+const hm=s=>{const d=new Date(s);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const dayName=d=>'יום '+DAYS[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1);
+const isLate=t=>!t.done_at&&new Date(t.due_at)<new Date();
+const canCreate=()=>me.role==='coordinator';
+const isBoss=()=>me.role==='coordinator'||me.role==='manager';
+function openSheet(html){$('sheetIn').innerHTML=html;$('sheet').classList.add('show')}
+function closeSheet(){$('sheet').classList.remove('show');$('sheetIn').innerHTML=''}
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+
+/* ---------- כניסה ---------- */
+async function showLogin(){
+  $('hdr').hidden=true;
+  try{staff=await rpc('staff_list')}catch(e){$('app').innerHTML='<p class="empty">אין חיבור לאינטרנט. נסו שוב.</p>';return}
+  $('app').innerHTML=`<div class="login card">
+    <h2>משימות הצוות</h2><p class="meta">מרכז הקליטה</p>
+    <label for="lname">מי את/ה?</label>
+    <select id="lname">${staff.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
+    <label for="lpin">קוד אישי</label>
+    <input id="lpin" type="password" inputmode="numeric" autocomplete="current-password">
+    <div class="acts"><button class="b1" id="lgo" style="flex:1">כניסה</button></div>
+  </div>`;
+  const go=async()=>{
+    const id=+$('lname').value,p=$('lpin').value;
+    try{me=await rpc('login',{p_id:id,p_pin:p});pin=p;store.set('tm_login',{id,pin:p});start()}
+    catch(e){toast('הקוד לא נכון')}
+  };
+  $('lgo').onclick=go;$('lpin').onkeydown=e=>{if(e.key==='Enter')go()};
+}
+
+async function start(){
+  $('hdr').hidden=false;$('who').textContent=me.name;
+  view=store.get('tm_view_'+me.role)||(me.role==='coordinator'||me.role==='manager'?'week':'today');
+  try{staff=await rpc('staff_list')}catch(e){}
+  render();pollNotifs();
+}
+
+/* ---------- ניווט ---------- */
+function tabsFor(){
+  const t=[['today','היום'],['myweek','כל השבוע']];
+  if(isBoss()) t.unshift(['week','לוח שבועי']);
+  if(me.role==='requester') t.unshift(['asked','משימות שביקשתי']);
+  if(canCreate()) t.push(['recurring','משימות חוזרות']);
+  if(isBoss()) t.push(['shifts','משמרות'],['staff','צוות']);
+  if(canCreate()) t.push(['residents','תיקי דיירים']);
+  return t;
+}
+function render(){
+  const tabs=tabsFor();
+  if(!tabs.some(t=>t[0]===view)) view=tabs[0][0];
+  const top=(me.role==='instructor')
+    ? `<div class="big"><button class="${view==='today'?'b1':'b2'}" data-v="today">משימות היום</button><button class="${view==='myweek'?'b1':'b2'}" data-v="myweek">כל השבוע</button></div>`
+    : `<div class="tabs">${tabs.map(([k,n])=>`<button data-v="${k}" class="${k===view?'on':''}">${n}</button>`).join('')}</div>`;
+  $('app').innerHTML=top+(canCreate()?`<div class="acts" style="margin:0 0 12px"><button class="b1" id="newTask">+ משימה חדשה</button></div>`:'')+'<div id="body"><p class="empty">טוען…</p></div>';
+  $('app').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;store.set('tm_view_'+me.role,view);render()});
+  if($('newTask')) $('newTask').onclick=()=>taskForm();
+  ({today:()=>showMine(0),myweek:()=>showMine(1),week:showWeek,asked:showAsked,recurring:showRecurring,shifts:showShifts,staff:showStaff,residents:showResidents})[view]();
+}
+
+/* ---------- רשימת משימות אישית ---------- */
+function taskCard(t,showWho){
+  const late=isLate(t);
+  return `<div class="card task ${t.done_at?'done':''}">
+    <button class="chk" data-done="${t.id}" data-st="${t.done_at?1:0}" aria-label="סימון בוצע">${t.done_at?'✓':''}</button>
+    <div class="body" data-open="${t.id}">
+      <div class="tt">${esc(t.title)}</div>
+      <div class="meta">${hm(t.due_at)}${showWho?' · '+esc(t.assigned_name):''}${t.requested_name?' · ביקש/ה: '+esc(t.requested_name):''}${t.notes_count?' · 💬 '+t.notes_count:''}</div>
+      ${late?'<div class="meta late">באיחור</div>':''}${t.done_at?`<div class="meta">בוצע ב־${hm(t.done_at)}</div>`:''}
+    </div></div>`;
+}
+let cache=[];
+function bindTasks(root,reload){
+  root.querySelectorAll('[data-done]').forEach(b=>b.onclick=async()=>{
+    const done=b.dataset.st!=='1';
+    try{await call('set_done',{p_task_id:+b.dataset.done,p_done:done});toast(done?'כל הכבוד! סומן כבוצע':'הסימון בוטל');reload()}catch(e){toast(e.message)}
+  });
+  root.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openTask(+b.dataset.open,reload));
+}
+async function showMine(week){
+  const from=week?weekStart():today(), to=week?addD(weekStart(),6):today();
+  const [tasks,shifts]=await Promise.all([call('get_tasks',{p_from:ymd(from),p_to:ymd(to),p_only_mine:true}),call('get_shifts',{p_from:ymd(from),p_to:ymd(to)})]);
+  cache=tasks;
+  let html='';
+  for(let d=new Date(from);d<=to;d=addD(d,1)){
+    const k=ymd(d), list=tasks.filter(t=>ymd(new Date(t.due_at))===k), sh=shifts.find(s=>s.day===k&&s.staff_id===me.id);
+    if(week&&!list.length&&!sh) continue;
+    html+=`<div class="day"><h3>${week?dayName(d):'היום · '+dayName(d)} ${sh?shiftTag(sh):''}</h3>${list.length?list.map(t=>taskCard(t)).join(''):'<p class="empty">אין משימות 🎉</p>'}</div>`;
+  }
+  $('body').innerHTML=html||'<p class="empty">אין משימות השבוע</p>';
+  bindTasks($('body'),()=>showMine(week));
+}
+const shiftTag=s=>s.kind==='off'?'<span class="shift off">יום חופש</span>':`<span class="shift">משמרת ${s.start_time?.slice(0,5)||''}–${s.end_time?.slice(0,5)||''}</span>`;
+
+async function showAsked(){
+  const from=addD(weekStart(),-7), to=addD(weekStart(),13);
+  const tasks=(await call('get_tasks',{p_from:ymd(from),p_to:ymd(to),p_only_mine:false})).filter(t=>t.requested_by===me.id);
+  cache=tasks;
+  $('body').innerHTML=tasks.length?tasks.map(t=>`<div class="meta" style="margin-top:10px">${dayName(new Date(t.due_at))}</div>`+taskCard(t,true)).join(''):'<p class="empty">עוד לא נרשמו משימות בשמך</p>';
+  bindTasks($('body'),showAsked);
+}
+
+/* ---------- לוח שבועי (כמו הטבלה של הרכזת) ---------- */
+let weekOff=0;
+async function showWeek(){
+  const from=addD(weekStart(),weekOff*7), to=addD(from,5);
+  const [tasks,shifts]=await Promise.all([call('get_tasks',{p_from:ymd(from),p_to:ymd(addD(from,6))}),call('get_shifts',{p_from:ymd(from),p_to:ymd(addD(from,6))})]);
+  cache=tasks;
+  const people=staff.filter(s=>s.role==='instructor'||tasks.some(t=>t.assigned_to===s.id));
+  const days=[];for(let d=new Date(from);d<=to;d=addD(d,1))days.push(new Date(d));
+  $('body').innerHTML=`<div class="acts" style="margin:0 0 10px;align-items:center"><button class="b2" id="wPrev">→ שבוע קודם</button><strong style="flex:1;text-align:center">${from.getDate()}/${from.getMonth()+1} – ${to.getDate()}/${to.getMonth()+1}</strong><button class="b2" id="wNext">שבוע הבא ←</button></div>
+  <div class="grid"><table><thead><tr><th>מדריך/ה</th>${days.map(d=>`<th>${DAYS[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}</th>`).join('')}</tr></thead><tbody>
+  ${people.map(p=>`<tr><td>${esc(p.name)}</td>${days.map(d=>{const k=ymd(d),sh=shifts.find(s=>s.staff_id===p.id&&s.day===k);
+    return `<td>${sh?shiftTag(sh)+'<br>':''}${tasks.filter(t=>t.assigned_to===p.id&&ymd(new Date(t.due_at))===k).map(t=>`<button class="mini ${t.done_at?'done':isLate(t)?'late':''}" data-open="${t.id}">${hm(t.due_at)} ${esc(t.title)}</button>`).join('')}${canCreate()?`<button class="mini" style="background:none;color:var(--blue)" data-add="${p.id}|${k}">+ הוספה</button>`:''}</td>`}).join('')}</tr>`).join('')||`<tr><td colspan="7">עוד אין מדריכים. הוסיפו אותם בלשונית "צוות".</td></tr>`}
+  </tbody></table></div><p class="meta">ירוק = בוצע · אדום = באיחור</p>`;
+  $('wPrev').onclick=()=>{weekOff--;showWeek()};$('wNext').onclick=()=>{weekOff++;showWeek()};
+  $('body').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openTask(+b.dataset.open,showWeek));
+  $('body').querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const [id,day]=b.dataset.add.split('|');taskForm(null,{assigned_to:+id,day})});
+}
+
+/* ---------- טופס משימה ---------- */
+function staffOpts(sel,filter=()=>true,empty){return (empty?`<option value="">${empty}</option>`:'')+staff.filter(filter).map(s=>`<option value="${s.id}" ${s.id===sel?'selected':''}>${esc(s.name)}</option>`).join('')}
+function taskForm(t,pre={}){
+  const due=t?new Date(t.due_at):null;
+  const day=due?ymd(due):(pre.day||ymd(new Date())), time=due?hm(t.due_at):'09:00';
+  openSheet(`<h2>${t?'עריכת משימה':'משימה חדשה'}</h2>
+   <label for="fT">מה צריך לעשות?</label><input id="fT" value="${esc(t?.title)}">
+   <label for="fD">פרטים (לא חובה)</label><textarea id="fD">${esc(t?.details)}</textarea>
+   <label for="fA">למי?</label><select id="fA">${staffOpts(t?.assigned_to??pre.assigned_to,s=>s.role==='instructor'||s.role==='requester')}</select>
+   <label for="fR">מי ביקש?</label><select id="fR">${staffOpts(t?.requested_by??me.id,s=>s.role!=='instructor')}</select>
+   <div class="row"><div><label for="fDay">תאריך</label><input id="fDay" type="date" value="${day}"></div><div><label for="fTime">שעה</label><input id="fTime" type="time" value="${time}"></div></div>
+   ${t?'':`<label><input type="checkbox" id="fRec" style="width:auto"> משימה שחוזרת כל שבוע</label><div id="fRecD" class="days" hidden>${DAYS.map((d,i)=>`<label><input type="checkbox" value="${i}">${d}</label>`).join('')}</div>`}
+   <div class="acts"><button class="b1" id="fSave" style="flex:1">שמירה</button><button class="b2" id="fX">ביטול</button>${t?'<button class="b3" id="fDel">מחיקה</button>':''}</div>`);
+  if($('fRec')) $('fRec').onchange=()=>{$('fRecD').hidden=!$('fRec').checked};
+  $('fX').onclick=closeSheet;
+  $('fSave').onclick=async()=>{
+    const title=$('fT').value.trim(); if(!title) return toast('כתבו מה צריך לעשות');
+    const base={p_title:title,p_details:$('fD').value,p_assigned:+$('fA').value,p_requested:$('fR').value?+$('fR').value:null};
+    try{
+      if($('fRec')?.checked){
+        const wd=[...$('fRecD').querySelectorAll('input:checked')].map(i=>+i.value);
+        if(!wd.length) return toast('בחרו ימים');
+        await call('save_recurring',{p_rec_id:null,...base,p_weekdays:wd,p_time:$('fTime').value,p_active:true});
+      } else {
+        await call('save_task',{p_task_id:t?.id??null,...base,p_due:new Date($('fDay').value+'T'+$('fTime').value).toISOString()});
+      }
+      closeSheet();toast('נשמר');render();
+    }catch(e){toast(e.message)}
+  };
+  if($('fDel')) $('fDel').onclick=async()=>{ $('fDel').textContent='בטוח? לחצו שוב'; $('fDel').onclick=async()=>{await call('delete_task',{p_task_id:t.id});closeSheet();toast('נמחק');render()} };
+}
+
+/* ---------- פרטי משימה, הערות והקלטות ---------- */
+async function openTask(id,reload){
+  const t=cache.find(x=>x.id===id); if(!t) return;
+  openSheet('<p class="empty">טוען…</p>');
+  const notes=await call('get_notes',{p_task_id:id});
+  const mine=t.assigned_to===me.id||canCreate();
+  openSheet(`<h2>${esc(t.title)}</h2>
+   <div class="meta">${dayName(new Date(t.due_at))} · ${hm(t.due_at)} · ${esc(t.assigned_name)}</div>
+   <div class="meta">ביקש/ה: ${esc(t.requested_name||'—')} · נוצר ${new Date(t.created_at).toLocaleString('he-IL')}</div>
+   ${t.done_at?`<p class="meta" style="color:var(--ok);font-weight:700">✓ בוצע ${new Date(t.done_at).toLocaleString('he-IL')}</p>`:isLate(t)?'<p class="late">באיחור</p>':''}
+   ${t.details?`<p style="white-space:pre-wrap">${esc(t.details)}</p>`:''}
+   ${mine?`<div class="acts"><button class="${t.done_at?'b2':'b1'}" id="oDone" style="flex:1">${t.done_at?'ביטול סימון':'✓ סיימתי'}</button>${canCreate()?'<button class="b2" id="oEdit">עריכה</button>':''}</div>`:''}
+   <h3>הערות</h3>
+   <div>${notes.map(n=>`<div class="note"><div class="meta">${esc(n.staff_name)} · ${new Date(n.created_at).toLocaleString('he-IL')}</div>${n.body?`<div style="white-space:pre-wrap">${esc(n.body)}</div>`:''}${n.audio&&/^data:audio\//.test(n.audio)?`<audio controls src="${esc(n.audio)}"></audio>`:''}</div>`).join('')||'<p class="meta">אין הערות</p>'}</div>
+   <label for="nB">הערה חדשה</label><textarea id="nB"></textarea>
+   <div class="acts"><button class="b2 rec" id="nRec">🎤 הקלטה</button><span id="nRecS" class="meta" style="align-self:center"></span></div>
+   <div class="acts"><button class="b1" id="nSave" style="flex:1">שליחת הערה</button><button class="b2" id="nX">סגירה</button></div>`);
+  $('nX').onclick=closeSheet;
+  if($('oDone')) $('oDone').onclick=async()=>{await call('set_done',{p_task_id:id,p_done:!t.done_at});closeSheet();toast(t.done_at?'הסימון בוטל':'כל הכבוד!');reload()};
+  if($('oEdit')) $('oEdit').onclick=()=>taskForm(t);
+  let audio='',recr=null,chunks=[];
+  $('nRec').onclick=async()=>{
+    if(recr){recr.stop();return}
+    try{
+      const st=await navigator.mediaDevices.getUserMedia({audio:true});
+      recr=new MediaRecorder(st);chunks=[];
+      recr.ondataavailable=e=>chunks.push(e.data);
+      recr.onstop=()=>{st.getTracks().forEach(x=>x.stop());const b=new Blob(chunks,{type:recr.mimeType||'audio/webm'});recr=null;
+        if(b.size>3e6){toast('ההקלטה ארוכה מדי');return}
+        const fr=new FileReader();fr.onload=()=>{audio=fr.result;$('nRec').textContent='🎤 הקלטה חדשה';$('nRecS').textContent='✓ ההקלטה מוכנה לשליחה'};fr.readAsDataURL(b)};
+      recr.start();$('nRec').textContent='⏹ עצירה';$('nRecS').textContent='מקליט…';
+    }catch(e){toast('אין גישה למיקרופון')}
+  };
+  $('nSave').onclick=async()=>{
+    if(!$('nB').value.trim()&&!audio) return toast('כתבו הערה או הקליטו');
+    try{await call('add_note',{p_task_id:id,p_body:$('nB').value,p_audio:audio});toast('נשלח');t.notes_count++;openTask(id,reload)}catch(e){toast(e.message)}
+  };
+}
+
+/* ---------- משימות חוזרות ---------- */
+async function showRecurring(){
+  const list=await call('get_recurring');
+  $('body').innerHTML=list.length?list.map(r=>`<div class="card" style="${r.active?'':'opacity:.5'}"><div class="tt">${esc(r.title)}</div>
+    <div class="meta">${esc(r.assigned_name)} · ${r.weekdays.map(d=>DAYS[d]).join(', ')} · ${r.time_of_day.slice(0,5)}${r.active?'':' · מושהה'}</div>
+    <div class="acts"><button class="b2" data-tog="${r.id}">${r.active?'השהיה':'הפעלה מחדש'}</button></div></div>`).join(''):'<p class="empty">אין משימות חוזרות. ליצירה: "משימה חדשה" וסמנו "חוזרת כל שבוע".</p>';
+  $('body').querySelectorAll('[data-tog]').forEach(b=>b.onclick=async()=>{const r=list.find(x=>x.id===+b.dataset.tog);
+    await call('save_recurring',{p_rec_id:r.id,p_title:r.title,p_details:r.details,p_assigned:r.assigned_to,p_requested:r.requested_by,p_weekdays:r.weekdays,p_time:r.time_of_day,p_active:!r.active});toast('עודכן');showRecurring()});
+}
+
+/* ---------- משמרות ---------- */
+let shOff=0;
+async function showShifts(){
+  const from=addD(weekStart(),shOff*7), days=[...Array(7)].map((_,i)=>addD(from,i));
+  const shifts=await call('get_shifts',{p_from:ymd(from),p_to:ymd(days[6])});
+  const people=staff.filter(s=>s.role==='instructor');
+  $('body').innerHTML=`<div class="acts" style="margin:0 0 10px;align-items:center"><button class="b2" id="sPrev">→ שבוע קודם</button><strong style="flex:1;text-align:center">${from.getDate()}/${from.getMonth()+1}</strong><button class="b2" id="sNext">שבוע הבא ←</button></div>
+  <div class="grid"><table><thead><tr><th>מדריך/ה</th>${days.map(d=>`<th>${DAYS[d.getDay()]} ${d.getDate()}</th>`).join('')}</tr></thead><tbody>
+  ${people.map(p=>`<tr><td>${esc(p.name)}</td>${days.map(d=>{const k=ymd(d),s=shifts.find(x=>x.staff_id===p.id&&x.day===k);return `<td><button class="mini" data-sh="${p.id}|${k}">${s?shiftTag(s):'—'}</button></td>`}).join('')}</tr>`).join('')||'<tr><td colspan="8">עוד אין מדריכים</td></tr>'}
+  </tbody></table></div><p class="meta">לחצו על משבצת כדי לקבוע משמרת או יום חופש</p>`;
+  $('sPrev').onclick=()=>{shOff--;showShifts()};$('sNext').onclick=()=>{shOff++;showShifts()};
+  $('body').querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{
+    const [sid,day]=b.dataset.sh.split('|'),s=shifts.find(x=>x.staff_id===+sid&&x.day===day);
+    openSheet(`<h2>${esc(staff.find(x=>x.id===+sid)?.name)} · ${dayName(new Date(day+'T12:00'))}</h2>
+      <label for="sK">מה ביום הזה?</label><select id="sK"><option value="shift" ${s?.kind!=='off'?'selected':''}>משמרת</option><option value="off" ${s?.kind==='off'?'selected':''}>יום חופש</option><option value="">כלום (ניקוי)</option></select>
+      <div class="row"><div><label for="sS">התחלה</label><input id="sS" type="time" value="${s?.start_time?.slice(0,5)||'08:00'}"></div><div><label for="sE">סיום</label><input id="sE" type="time" value="${s?.end_time?.slice(0,5)||'16:00'}"></div></div>
+      <div class="acts"><button class="b1" id="sSave" style="flex:1">שמירה</button><button class="b2" id="sX">ביטול</button></div>`);
+    $('sX').onclick=closeSheet;
+    $('sSave').onclick=async()=>{const k=$('sK').value;await call('save_shift',{p_staff:+sid,p_day:day,p_kind:k,p_start:k==='shift'?$('sS').value:null,p_end:k==='shift'?$('sE').value:null});closeSheet();toast('נשמר');showShifts()};
+  });
+}
+
+/* ---------- צוות ---------- */
+function showStaff(){
+  $('body').innerHTML=`<div class="acts" style="margin:0 0 12px"><button class="b1" id="stNew">+ איש/אשת צוות</button></div>`+
+   staff.map(s=>`<div class="card"><div class="tt">${esc(s.name)}</div><div class="meta">${ROLES[s.role]}${s.title?' · '+esc(s.title):''}</div><div class="acts"><button class="b2" data-ed="${s.id}">עריכה</button></div></div>`).join('');
+  $('stNew').onclick=()=>staffForm();
+  $('body').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>staffForm(staff.find(s=>s.id===+b.dataset.ed)));
+}
+function staffForm(s){
+  openSheet(`<h2>${s?'עריכה':'איש/אשת צוות חדש/ה'}</h2>
+   <label for="pN">שם</label><input id="pN" value="${esc(s?.name)}">
+   <label for="pR">תפקיד באפליקציה</label><select id="pR">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${s?.role===k||(!s&&k==='instructor')?'selected':''}>${v}</option>`).join('')}</select>
+   <label for="pT">תואר (לתצוגה)</label><input id="pT" value="${esc(s?.title)}">
+   <label for="pP">${s?'קוד חדש (ריק = בלי שינוי)':'קוד כניסה (ריק = 1234)'}</label><input id="pP" inputmode="numeric" autocomplete="off">
+   ${s?'<label><input type="checkbox" id="pA" style="width:auto" checked> פעיל/ה</label>':''}
+   <div class="acts"><button class="b1" id="pS" style="flex:1">שמירה</button><button class="b2" id="pX">ביטול</button></div>`);
+  $('pX').onclick=closeSheet;
+  $('pS').onclick=async()=>{
+    if(!$('pN').value.trim()) return toast('כתבו שם');
+    try{await call('save_staff',{p_staff_id:s?.id??null,p_name:$('pN').value.trim(),p_role:$('pR').value,p_title:$('pT').value,p_new_pin:$('pP').value,p_active:s?$('pA').checked:true});
+      staff=await rpc('staff_list');closeSheet();toast('נשמר');render()}catch(e){toast(e.message)}
+  };
+}
+
+/* ---------- תיקי דיירים ---------- */
+async function showResidents(){
+  const list=await call('get_residents');
+  $('body').innerHTML=`<p class="meta">רק את רואה את הדף הזה.</p><div class="acts" style="margin:0 0 12px"><button class="b1" id="rNew">+ דייר/ת</button></div><input id="rQ" placeholder="חיפוש" style="margin-bottom:10px">
+   <div id="rL"></div>`;
+  const draw=()=>{const q=$('rQ').value.trim();$('rL').innerHTML=list.filter(r=>!q||r.name.includes(q)).map(r=>`<div class="card" data-r="${r.id}"><div class="tt">${esc(r.name)}</div><div class="meta" style="white-space:pre-wrap">${esc((r.details||'').slice(0,140))}</div></div>`).join('')||'<p class="empty">אין תיקים</p>';
+    $('rL').querySelectorAll('[data-r]').forEach(c=>c.onclick=()=>resForm(list.find(r=>r.id===+c.dataset.r)))};
+  $('rQ').oninput=draw;draw();$('rNew').onclick=()=>resForm();
+}
+function resForm(r){
+  openSheet(`<h2>${r?esc(r.name):'דייר/ת חדש/ה'}</h2><label for="rN">שם</label><input id="rN" value="${esc(r?.name)}">
+   <label for="rD">פרטים</label><textarea id="rD" style="min-height:220px">${esc(r?.details)}</textarea>
+   <div class="acts"><button class="b1" id="rS" style="flex:1">שמירה</button><button class="b2" id="rX">ביטול</button>${r?'<button class="b3" id="rDel">מחיקה</button>':''}</div>`);
+  $('rX').onclick=closeSheet;
+  $('rS').onclick=async()=>{await call('save_resident',{p_res_id:r?.id??null,p_name:$('rN').value,p_details:$('rD').value,p_delete:false});closeSheet();toast('נשמר');showResidents()};
+  if($('rDel')) $('rDel').onclick=()=>{$('rDel').textContent='בטוח? לחצו שוב';$('rDel').onclick=async()=>{await call('save_resident',{p_res_id:r.id,p_name:null,p_details:null,p_delete:true});closeSheet();showResidents()}};
+}
+
+/* ---------- התראות ---------- */
+let lastSeen=store.get('tm_seen')||0;
+async function pollNotifs(){
+  if(!me) return;
+  try{
+    notifs=await call('get_notifications');
+    const unread=notifs.filter(n=>!n.read_at);
+    $('cnt').hidden=!unread.length;$('cnt').textContent=unread.length;
+    const fresh=unread.filter(n=>n.id>lastSeen);
+    if(fresh.length){
+      lastSeen=Math.max(...fresh.map(n=>n.id));store.set('tm_seen',lastSeen);
+      if('Notification' in window&&Notification.permission==='granted'){
+        const reg=await navigator.serviceWorker?.getRegistration?.();
+        fresh.slice(0,3).forEach(n=>reg?reg.showNotification('משימות הצוות',{body:n.message,icon:'icon.svg'}):new Notification('משימות הצוות',{body:n.message}));
+      }
+    }
+  }catch(e){}
+  clearTimeout(pollNotifs._h);pollNotifs._h=setTimeout(pollNotifs,60000);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me){pollNotifs();render()}});
+$('bell').onclick=async()=>{
+  openSheet(`<h2>התראות</h2>${'Notification' in window&&Notification.permission!=='granted'?'<div class="acts" style="margin-bottom:10px"><button class="b2" id="perm">🔔 לקבל התראות בטלפון</button></div>':''}
+   ${notifs.map(n=>`<div class="notif ${n.read_at?'':'new'}">${esc(n.message)}<div class="meta">${new Date(n.created_at).toLocaleString('he-IL')}</div></div>`).join('')||'<p class="empty">אין התראות</p>'}
+   <div class="acts"><button class="b2" id="bX" style="flex:1">סגירה</button></div>`);
+  $('bX').onclick=closeSheet;
+  if($('perm')) $('perm').onclick=async()=>{try{await Notification.requestPermission();toast(Notification.permission==='granted'?'מעולה, התראות פעילות':'ההתראות לא אושרו')}catch(e){}};
+  try{await call('mark_read');$('cnt').hidden=true}catch(e){}
+};
+$('menu').onclick=()=>{
+  openSheet(`<h2>${esc(me.name)}</h2><p class="meta">${ROLES[me.role]}</p>
+   <label for="cp">החלפת קוד אישי</label><input id="cp" inputmode="numeric" type="password" autocomplete="new-password">
+   <div class="acts"><button class="b1" id="cpS">שמירת קוד</button></div>
+   <h3>הוספה למסך הבית</h3><p class="meta">אייפון: לחצו על כפתור השיתוף ואז "הוסף למסך הבית".<br>אנדרואיד: תפריט ⋮ ואז "הוסף למסך הבית".</p>
+   <div class="acts"><button class="b3" id="out">יציאה</button><button class="b2" id="mX" style="flex:1">סגירה</button></div>`);
+  $('mX').onclick=closeSheet;
+  $('cpS').onclick=async()=>{const n=$('cp').value;try{await call('change_pin',{p_new:n});pin=n;store.set('tm_login',{id:me.id,pin:n});toast('הקוד הוחלף');closeSheet()}catch(e){toast(e.message)}};
+  $('out').onclick=()=>{store.set('tm_login',null);me=null;closeSheet();showLogin()};
+};
+
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+
+(async()=>{
+  const s=store.get('tm_login');
+  if(s){try{me=await rpc('login',{p_id:s.id,p_pin:s.pin});pin=s.pin;return start()}catch(e){}}
+  showLogin();
+})();
+}
+</script>
+</body>
+</html>
