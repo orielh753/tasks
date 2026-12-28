@@ -109,7 +109,8 @@ const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const weekStart=()=>{const d=today();return addD(d,-d.getDay())};
 const hm=s=>{const d=new Date(s);return pad(d.getHours())+':'+pad(d.getMinutes())};
 const dayName=d=>'יום '+DAYS[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1);
-const isLate=t=>!t.done_at&&new Date(t.due_at)<new Date();
+const isLate=t=>!t.done_at&&!!t.due_at&&new Date(t.due_at).getTime()+(t.kind==='deadline'?0:0)<Date.now();
+const whenTxt=t=>!t.due_at?'משימה פתוחה':t.kind==='deadline'?'דדליין: '+dayName(new Date(t.due_at))+' '+hm(t.due_at):hm(t.due_at);
 const canCreate=()=>me.role==='coordinator';
 const isBoss=()=>me.role==='coordinator'||me.role==='manager';
 function openSheet(html){$('sheetIn').innerHTML=html;$('sheet').classList.add('show')}
@@ -148,6 +149,7 @@ function tabsFor(){
   const t=[['today','היום'],['myweek','כל השבוע']];
   if(isBoss()) t.unshift(['week','לוח שבועי']);
   if(me.role==='requester') t.unshift(['asked','משימות שביקשתי']);
+  t.push(['sent','משימות ששלחתי']);
   if(canCreate()) t.push(['recurring','משימות חוזרות']);
   if(isBoss()) t.push(['shifts','משמרות'],['staff','צוות']);
   if(canCreate()) t.push(['residents','תיקי דיירים']);
@@ -157,13 +159,14 @@ function render(){
   const tabs=tabsFor();
   if(!tabs.some(t=>t[0]===view)) view=tabs[0][0];
   const top=(me.role==='instructor')
-    ? `<div class="big"><button class="${view==='today'?'b1':'b2'}" data-v="today">משימות היום</button><button class="${view==='myweek'?'b1':'b2'}" data-v="myweek">כל השבוע</button></div>`
+    ? `<div class="big"><button class="${view==='today'?'b1':'b2'}" data-v="today">משימות היום</button><button class="${view==='myweek'?'b1':'b2'}" data-v="myweek">כל השבוע</button></div><div class="tabs"><button data-v="sent" class="${view==='sent'?'on':''}">משימות ששלחתי</button></div>`
     : `<div class="tabs">${tabs.map(([k,n])=>`<button data-v="${k}" class="${k===view?'on':''}">${n}</button>`).join('')}</div>`;
-  $('app').innerHTML=pushBanner()+top+(canCreate()?`<div class="acts" style="margin:0 0 12px"><button class="b1" id="newTask">+ משימה חדשה</button></div>`:'')+'<div id="body"><p class="empty">טוען…</p></div>';
+  $('app').innerHTML=pushBanner()+top+`<div class="acts" style="margin:0 0 12px">${canCreate()?'<button class="b1" id="newTask">+ משימה חדשה (לוח)</button>':''}<button class="${canCreate()?'b2':'b1'}" id="sendTask">+ שליחת משימה לאיש צוות</button></div>`+'<div id="body"><p class="empty">טוען…</p></div>';
   $('app').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;store.set('tm_view_'+me.role,view);render()});
   if($('newTask')) $('newTask').onclick=()=>taskForm();
+  $('sendTask').onclick=()=>sendForm();
   if($('pushOn')) $('pushOn').onclick=async()=>{const ok=await enablePush(true);toast(ok?'מעולה, התראות פעילות':'ההתראות לא הופעלו');render()};
-  ({today:()=>showMine(0),myweek:()=>showMine(1),week:showWeek,asked:showAsked,recurring:showRecurring,shifts:showShifts,staff:showStaff,residents:showResidents})[view]();
+  ({today:()=>showMine(0),sent:showSent,myweek:()=>showMine(1),week:showWeek,asked:showAsked,recurring:showRecurring,shifts:showShifts,staff:showStaff,residents:showResidents})[view]();
 }
 
 /* ---------- רשימת משימות אישית ---------- */
@@ -173,8 +176,8 @@ function taskCard(t,showWho){
     <button class="chk" data-done="${t.id}" data-st="${t.done_at?1:0}" aria-label="סימון בוצע">${t.done_at?'✓':''}</button>
     <div class="body" data-open="${t.id}">
       <div class="tt">${esc(t.title)}</div>
-      <div class="meta">${hm(t.due_at)}${showWho?' · '+esc(t.assigned_name):''}${t.requested_name?' · ביקש/ה: '+esc(t.requested_name):''}${t.notes_count?' · 💬 '+t.notes_count:''}</div>
-      ${late?'<div class="meta late">באיחור</div>':''}${t.done_at?`<div class="meta">בוצע ב־${hm(t.done_at)}</div>`:''}
+      <div class="meta">${whenTxt(t)}${showWho?' · '+esc(t.assigned_name):''}${t.created_by&&t.created_by!==me.id&&t.kind!=='scheduled'?' · מאת: '+esc(t.created_name):t.requested_name?' · ביקש/ה: '+esc(t.requested_name):''}${t.notes_count?' · 💬 '+t.notes_count:''}</div>
+      ${late?`<div class="meta late">${t.kind==='deadline'?'הדדליין עבר':'באיחור'}</div>`:''}${t.done_at?`<div class="meta">בוצע ב־${hm(t.done_at)}</div>`:''}
     </div></div>`;
 }
 let cache=[];
@@ -189,9 +192,10 @@ async function showMine(week){
   const from=week?weekStart():today(), to=week?addD(weekStart(),6):today();
   const [tasks,shifts]=await Promise.all([call('get_tasks',{p_from:ymd(from),p_to:ymd(to),p_only_mine:true}),call('get_shifts',{p_from:ymd(from),p_to:ymd(to)})]);
   cache=tasks;
-  let html='';
+  const open=tasks.filter(t=>!t.due_at);
+  let html=open.length?`<div class="day"><h3>משימות פתוחות</h3>${open.map(t=>taskCard(t)).join('')}</div>`:'';
   for(let d=new Date(from);d<=to;d=addD(d,1)){
-    const k=ymd(d), list=tasks.filter(t=>ymd(new Date(t.due_at))===k), sh=shifts.find(s=>s.day===k&&s.staff_id===me.id);
+    const k=ymd(d), list=tasks.filter(t=>t.due_at&&ymd(new Date(t.due_at))===k), sh=shifts.find(s=>s.day===k&&s.staff_id===me.id);
     if(week&&!list.length&&!sh) continue;
     html+=`<div class="day"><h3>${week?dayName(d):'היום · '+dayName(d)} ${sh?shiftTag(sh):''}</h3>${list.length?list.map(t=>taskCard(t)).join(''):'<p class="empty">אין משימות 🎉</p>'}</div>`;
   }
@@ -204,7 +208,7 @@ async function showAsked(){
   const from=addD(weekStart(),-7), to=addD(weekStart(),13);
   const tasks=(await call('get_tasks',{p_from:ymd(from),p_to:ymd(to),p_only_mine:false})).filter(t=>t.requested_by===me.id);
   cache=tasks;
-  $('body').innerHTML=tasks.length?tasks.map(t=>`<div class="meta" style="margin-top:10px">${dayName(new Date(t.due_at))}</div>`+taskCard(t,true)).join(''):'<p class="empty">עוד לא נרשמו משימות בשמך</p>';
+  $('body').innerHTML=tasks.length?tasks.map(t=>`<div class="meta" style="margin-top:10px">${t.due_at?dayName(new Date(t.due_at)):''}</div>`+taskCard(t,true)).join(''):'<p class="empty">עוד לא נרשמו משימות בשמך</p>';
   bindTasks($('body'),showAsked);
 }
 
@@ -219,7 +223,7 @@ async function showWeek(){
   $('body').innerHTML=`<div class="acts" style="margin:0 0 10px;align-items:center"><button class="b2" id="wPrev">→ שבוע קודם</button><strong style="flex:1;text-align:center">${from.getDate()}/${from.getMonth()+1} – ${to.getDate()}/${to.getMonth()+1}</strong><button class="b2" id="wNext">שבוע הבא ←</button></div>
   <div class="grid"><table><thead><tr><th>מדריך/ה</th>${days.map(d=>`<th>${DAYS[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}</th>`).join('')}</tr></thead><tbody>
   ${people.map(p=>`<tr><td>${esc(p.name)}</td>${days.map(d=>{const k=ymd(d),sh=shifts.find(s=>s.staff_id===p.id&&s.day===k);
-    return `<td>${sh?shiftTag(sh)+'<br>':''}${tasks.filter(t=>t.assigned_to===p.id&&ymd(new Date(t.due_at))===k).map(t=>`<button class="mini ${t.done_at?'done':isLate(t)?'late':''}" data-open="${t.id}">${hm(t.due_at)} ${esc(t.title)}</button>`).join('')}${canCreate()?`<button class="mini" style="background:none;color:var(--blue)" data-add="${p.id}|${k}">+ הוספה</button>`:''}</td>`}).join('')}</tr>`).join('')||`<tr><td colspan="7">עוד אין מדריכים. הוסיפו אותם בלשונית "צוות".</td></tr>`}
+    return `<td>${sh?shiftTag(sh)+'<br>':''}${tasks.filter(t=>t.assigned_to===p.id&&t.due_at&&ymd(new Date(t.due_at))===k).map(t=>`<button class="mini ${t.done_at?'done':isLate(t)?'late':''}" data-open="${t.id}">${hm(t.due_at)} ${esc(t.title)}</button>`).join('')}${canCreate()?`<button class="mini" style="background:none;color:var(--blue)" data-add="${p.id}|${k}">+ הוספה</button>`:''}</td>`}).join('')}</tr>`).join('')||`<tr><td colspan="7">עוד אין מדריכים. הוסיפו אותם בלשונית "צוות".</td></tr>`}
   </tbody></table></div><p class="meta">ירוק = בוצע · אדום = באיחור</p>`;
   $('wPrev').onclick=()=>{weekOff--;showWeek()};$('wNext').onclick=()=>{weekOff++;showWeek()};
   $('body').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openTask(+b.dataset.open,showWeek));
@@ -258,6 +262,39 @@ function taskForm(t,pre={}){
   if($('fDel')) $('fDel').onclick=async()=>{ $('fDel').textContent='בטוח? לחצו שוב'; $('fDel').onclick=async()=>{await call('delete_task',{p_task_id:t.id});closeSheet();toast('נמחק');render()} };
 }
 
+/* ---------- שליחת משימה בין אנשי צוות ---------- */
+function sendForm(){
+  const d=new Date(Date.now()+864e5);
+  openSheet(`<h2>שליחת משימה</h2>
+   <label for="sTo">למי?</label><select id="sTo">${staffOpts(null,s=>s.id!==me.id)}</select>
+   <label for="sT">מה צריך לעשות?</label><input id="sT">
+   <label for="sD">פרטים (לא חובה)</label><textarea id="sD"></textarea>
+   <label>סוג המשימה</label>
+   <div class="days"><label><input type="radio" name="sK" value="open" checked> משימה פתוחה</label><label><input type="radio" name="sK" value="deadline"> עם דדליין</label></div>
+   <div class="row" id="sDue" hidden><div><label for="sDay">עד תאריך</label><input id="sDay" type="date" value="${ymd(d)}"></div><div><label for="sTime">עד שעה</label><input id="sTime" type="time" value="12:00"></div></div>
+   <div class="acts"><button class="b1" id="sGo" style="flex:1">שליחה</button><button class="b2" id="sX">ביטול</button></div>`);
+  const kind=()=>document.querySelector('input[name=sK]:checked').value;
+  document.querySelectorAll('input[name=sK]').forEach(r=>r.onchange=()=>{$('sDue').hidden=kind()!=='deadline'});
+  $('sX').onclick=closeSheet;
+  $('sGo').onclick=async()=>{
+    const title=$('sT').value.trim(); if(!title) return toast('כתבו מה צריך לעשות');
+    const k=kind(); let due=null;
+    if(k==='deadline'){due=new Date($('sDay').value+'T'+$('sTime').value); if(isNaN(due)) return toast('בחרו תאריך ושעה'); if(due<new Date()) return toast('הדדליין כבר עבר');}
+    try{await call('send_task',{p_to:+$('sTo').value,p_title:title,p_details:$('sD').value,p_kind:k,p_due:due?due.toISOString():null});closeSheet();toast('המשימה נשלחה');view='sent';render()}catch(e){toast(e.message)}
+  };
+}
+async function showSent(){
+  const list=await call('get_sent');
+  cache=list.map(t=>({...t,created_by:me.id,created_name:me.name}));
+  $('body').innerHTML=list.length?cache.map(t=>`<div class="card task ${t.done_at?'done':''}" data-open="${t.id}">
+    <div class="chk" style="display:flex;align-items:center;justify-content:center;${t.done_at?'':'background:#fff'}">${t.done_at?'✓':''}</div>
+    <div class="body"><div class="tt">${esc(t.title)}</div>
+    <div class="meta">אל: ${esc(t.assigned_name)} · ${esc(whenTxt(t))}${t.notes_count?' · 💬 '+t.notes_count:''}</div>
+    ${t.done_at?`<div class="meta" style="color:var(--ok);font-weight:700">בוצע ${new Date(t.done_at).toLocaleString('he-IL')}</div>`:isLate(t)?'<div class="meta late">הדדליין עבר</div>':'<div class="meta">ממתין לביצוע</div>'}
+    </div></div>`).join(''):'<p class="empty">עוד לא שלחת משימות. לחצו על "+ שליחת משימה לאיש צוות".</p>';
+  $('body').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openTask(+b.dataset.open,showSent));
+}
+
 /* ---------- פרטי משימה, הערות והקלטות ---------- */
 async function openTask(id,reload){
   const t=cache.find(x=>x.id===id); if(!t) return;
@@ -265,11 +302,11 @@ async function openTask(id,reload){
   const notes=await call('get_notes',{p_task_id:id});
   const mine=t.assigned_to===me.id||canCreate();
   openSheet(`<h2>${esc(t.title)}</h2>
-   <div class="meta">${dayName(new Date(t.due_at))} · ${hm(t.due_at)} · ${esc(t.assigned_name)}</div>
-   <div class="meta">ביקש/ה: ${esc(t.requested_name||'—')} · נוצר ${new Date(t.created_at).toLocaleString('he-IL')}</div>
-   ${t.done_at?`<p class="meta" style="color:var(--ok);font-weight:700">✓ בוצע ${new Date(t.done_at).toLocaleString('he-IL')}</p>`:isLate(t)?'<p class="late">באיחור</p>':''}
+   <div class="meta">${esc(whenTxt(t))} · אצל: ${esc(t.assigned_name)}</div>
+   <div class="meta">${t.kind==='scheduled'?'ביקש/ה: '+esc(t.requested_name||'—'):'נשלח מ: '+esc(t.created_name||me.name)} · נוצר ${new Date(t.created_at).toLocaleString('he-IL')}</div>
+   ${t.done_at?`<p class="meta" style="color:var(--ok);font-weight:700">✓ בוצע ${new Date(t.done_at).toLocaleString('he-IL')}</p>`:isLate(t)?`<p class="late">${t.kind==='deadline'?'הדדליין עבר':'באיחור'}</p>`:''}
    ${t.details?`<p style="white-space:pre-wrap">${esc(t.details)}</p>`:''}
-   ${mine?`<div class="acts"><button class="${t.done_at?'b2':'b1'}" id="oDone" style="flex:1">${t.done_at?'ביטול סימון':'✓ סיימתי'}</button>${canCreate()?'<button class="b2" id="oEdit">עריכה</button>':''}</div>`:''}
+   ${mine?`<div class="acts"><button class="${t.done_at?'b2':'b1'}" id="oDone" style="flex:1">${t.done_at?'ביטול סימון':'✓ סיימתי'}</button>${canCreate()&&t.kind==='scheduled'?'<button class="b2" id="oEdit">עריכה</button>':''}</div>`:''}${t.created_by===me.id&&t.kind!=='scheduled'?'<div class="acts"><button class="b3" id="oDel">מחיקת המשימה</button></div>':''}
    <h3>הערות</h3>
    <div>${notes.map(n=>`<div class="note"><div class="meta">${esc(n.staff_name)} · ${new Date(n.created_at).toLocaleString('he-IL')}</div>${n.body?`<div style="white-space:pre-wrap">${esc(n.body)}</div>`:''}${n.audio&&/^data:audio\//.test(n.audio)?`<audio controls src="${esc(n.audio)}"></audio>`:''}</div>`).join('')||'<p class="meta">אין הערות</p>'}</div>
    <label for="nB">הערה חדשה</label><textarea id="nB"></textarea>
@@ -278,6 +315,7 @@ async function openTask(id,reload){
   $('nX').onclick=closeSheet;
   if($('oDone')) $('oDone').onclick=async()=>{await call('set_done',{p_task_id:id,p_done:!t.done_at});closeSheet();toast(t.done_at?'הסימון בוטל':'כל הכבוד!');reload()};
   if($('oEdit')) $('oEdit').onclick=()=>taskForm(t);
+  if($('oDel')) $('oDel').onclick=()=>{$('oDel').textContent='בטוח? לחצו שוב';$('oDel').onclick=async()=>{await call('delete_task',{p_task_id:id});closeSheet();toast('נמחק');reload()}};
   let audio='',recr=null,chunks=[];
   $('nRec').onclick=async()=>{
     if(recr){recr.stop();return}
