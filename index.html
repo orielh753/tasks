@@ -123,7 +123,9 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
 const ROLES={coordinator:'רכזת (נותנת משימות)',manager:'מנהלת',requester:'מבקש/ת משימות',instructor:'מדריך/ה'};
-let me=null, pin='', staff=[], view='today', notifs=[];
+let me=null, pin='', staff=[], view='today', notifs=[], myOff=0;
+function wkOffFromMsg(m){const x=/(\d{1,2})\/(\d{1,2})/.exec(m||'');if(!x)return null;const n=new Date();let d=new Date(n.getFullYear(),+x[2]-1,+x[1]);if(d-n>200*864e5)d.setFullYear(d.getFullYear()-1);if(n-d>200*864e5)d.setFullYear(d.getFullYear()+1);d=addD(d,-d.getDay());return Math.round((d-weekStart())/(7*864e5))}
+function goWeek(off){myOff=off||0;view=isBoss()?'week':'myweek';if(isBoss())weekOff=myOff;render()}
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 async function rpc(fn,args={}){
@@ -173,7 +175,10 @@ async function start(){
   $('hdr').hidden=false;$('who').textContent=me.name;
   view=store.get('tm_view_'+me.role)||(me.role==='coordinator'||me.role==='manager'?'week':'today');
   try{staff=await rpc('staff_list')}catch(e){}
-  render();pollNotifs();enablePush(false);
+  const qp=new URLSearchParams(location.search);
+  if(qp.get('wk')){goWeek(wkOffFromMsg(qp.get('wk').replace('-','/'))??1)} else if(qp.get('go')==='week'){goWeek(0)} else render();
+  if(qp.get('wk')||qp.get('go')) history.replaceState(null,'',location.pathname);
+  pollNotifs();enablePush(false);
 }
 
 /* ---------- ניווט ---------- */
@@ -213,7 +218,7 @@ function render(){
     ? `<div class="big"><button class="${view==='today'?'b1':'b2'}" data-v="today">משימות היום</button><button class="${view==='myweek'?'b1':'b2'}" data-v="myweek">כל השבוע</button></div><div class="tabs"><button data-v="sent" class="${view==='sent'?'on':''}">משימות ששלחתי</button></div>`
     : `<div class="tabs">${tabs.map(([k,n])=>`<button data-v="${k}" class="${k===view?'on':''}">${n}</button>`).join('')}</div>`;
   $('app').innerHTML=pushBanner()+top+`<div class="acts" style="margin:0 0 12px">${canCreate()?'<button class="b1" id="newTask">+ משימה חדשה (לוח)</button>':''}<button class="${canCreate()?'b2':'b1'}" id="sendTask">+ שליחת משימה לאיש צוות</button>${PRINTABLE[view]&&((view!=='week'&&view!=='shifts')||canCreate())?'<button class="b2" id="saveBtn">💾 שמירה</button><button class="b2" id="printBtn">🖨️ הדפסה</button>':''}</div>`+`<h2 class="ponly" id="ptitle"></h2><div id="body"><p class="empty">טוען…</p></div>`;
-  $('app').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;store.set('tm_view_'+me.role,view);render()});
+  $('app').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;myOff=0;store.set('tm_view_'+me.role,view);render()});
   if($('newTask')) $('newTask').onclick=()=>taskForm();
   $('sendTask').onclick=()=>sendForm();
   if($('printBtn')) $('printBtn').onclick=doPrint;
@@ -242,7 +247,7 @@ function bindTasks(root,reload){
   root.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openTask(+b.dataset.open,reload));
 }
 async function showMine(week){
-  const from=week?weekStart():today(), to=week?addD(weekStart(),6):today();
+  const from=week?addD(weekStart(),myOff*7):today(), to=week?addD(from,6):today();
   setPTitle(week?`${from.getDate()}/${from.getMonth()+1} – ${to.getDate()}/${to.getMonth()+1}`:dayName(from));
   const [tasks,shifts]=await Promise.all([call('get_tasks',{p_from:ymd(from),p_to:ymd(to),p_only_mine:true}),call('get_shifts',{p_from:ymd(from),p_to:ymd(to)})]);
   cache=tasks;
@@ -253,7 +258,9 @@ async function showMine(week){
     if(week&&!list.length&&!sh) continue;
     html+=`<div class="day"><h3>${week?dayName(d):'היום · '+dayName(d)} ${sh?shiftTag(sh):''}</h3>${list.length?list.map(t=>taskCard(t)).join(''):'<p class="empty">אין משימות 🎉</p>'}</div>`;
   }
-  $('body').innerHTML=html||'<p class="empty">אין משימות השבוע</p>';
+  const nav=week?`<div class="acts noprint" style="margin:0 0 10px;align-items:center"><button class="b2" id="mPrev">→ שבוע קודם</button><strong style="flex:1;text-align:center">${myOff===0?'השבוע':myOff===1?'שבוע הבא':''} ${from.getDate()}/${from.getMonth()+1} – ${to.getDate()}/${to.getMonth()+1}</strong><button class="b2" id="mNext">שבוע הבא ←</button></div>`:'';
+  $('body').innerHTML=nav+(html||'<p class="empty">אין משימות בשבוע הזה</p>');
+  if(week){$('mPrev').onclick=()=>{myOff--;showMine(true)};$('mNext').onclick=()=>{myOff++;showMine(true)}}
   bindTasks($('body'),()=>showMine(week));
 }
 const DAYKINDS={off:'חופש',sick:'מחלה',comp:'חופש תמורת שישי',org:'פעילות ארגונית'};
@@ -532,9 +539,10 @@ function pushBanner(){
 }
 $('bell').onclick=async()=>{
   openSheet(`<h2>התראות</h2>${'Notification' in window&&Notification.permission!=='granted'?'<div class="acts" style="margin-bottom:10px"><button class="b2" id="perm">🔔 לקבל התראות בטלפון</button></div>':''}
-   ${notifs.map(n=>`<div class="notif ${n.read_at?'':'new'}">${esc(n.message)}<div class="meta">${new Date(n.created_at).toLocaleString('he-IL')}</div></div>`).join('')||'<p class="empty">אין התראות</p>'}
+   ${notifs.map((n,i)=>`<div class="notif ${n.read_at?'':'new'}" data-ni="${i}" style="cursor:pointer">${esc(n.message)} <span style="color:var(--blue)">‹ לפתוח</span><div class="meta">${new Date(n.created_at).toLocaleString('he-IL')}</div></div>`).join('')||'<p class="empty">אין התראות</p>'}
    <div class="acts"><button class="b2" id="bX" style="flex:1">סגירה</button></div>`);
   $('bX').onclick=closeSheet;
+  document.querySelectorAll('[data-ni]').forEach(el=>el.onclick=()=>{const n=notifs[+el.dataset.ni];closeSheet();if(/^📅/.test(n.message||'')){goWeek(wkOffFromMsg(n.message)??1)}else{goWeek(0)}});
   if($('perm')) $('perm').onclick=async()=>{const ok=await enablePush(true);toast(ok?'מעולה, התראות פעילות':'ההתראות לא הופעלו');closeSheet()};
   try{await call('mark_read');$('cnt').hidden=true}catch(e){}
 };
