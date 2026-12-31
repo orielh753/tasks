@@ -297,13 +297,13 @@ async function showWeek(){
   cache=tasks;
   const people=staff.filter(s=>s.role==='instructor');
   const days=[];for(let d=new Date(from);d<=to;d=addD(d,1))days.push(new Date(d));
-  $('body').innerHTML=`<div class="acts" style="margin:0 0 10px;align-items:center"><button class="b2" id="wPrev">→ שבוע קודם</button><strong style="flex:1;text-align:center">${from.getDate()}/${from.getMonth()+1} – ${to.getDate()}/${to.getMonth()+1}</strong><button class="b2" id="wNext">שבוע הבא ←</button></div>${canCreate()?'<div class="acts noprint" style="margin:0 0 10px"><button class="b2" id="wSpecial">🎉 יום מיוחד / חג</button></div>':''}
+  $('body').innerHTML=`<div class="acts" style="margin:0 0 10px;align-items:center"><button class="b2" id="wPrev">→ שבוע קודם</button><strong style="flex:1;text-align:center">${from.getDate()}/${from.getMonth()+1} – ${to.getDate()}/${to.getMonth()+1}</strong><button class="b2" id="wNext">שבוע הבא ←</button></div>${canCreate()?'<div class="acts noprint" style="margin:0 0 10px"><button class="b2" id="wSpecial">🎉 יום מיוחד / חג</button><button class="b1" id="wPub">📣 שליחת הלוז למדריכים</button></div>':''}
   <div class="grid"><table><thead><tr><th>מדריך/ה</th>${days.map(d=>`<th>${DAYS[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}</th>`).join('')}</tr></thead><tbody>
   ${people.map(p=>`<tr><td>${esc(p.name)}</td>${days.map(d=>{const k=ymd(d),sh=shifts.find(s=>s.staff_id===p.id&&s.day===k);
     return `<td>${sh?shiftTag(sh)+'<br>':''}${tasks.filter(t=>t.assigned_to===p.id&&t.due_at&&ymd(new Date(t.due_at))===k).map(t=>`<button class="mini ${t.done_at?'done':isLate(t)?'late':''}" data-open="${t.id}">${hm(t.due_at)} ${esc(t.title)}</button>`).join('')}${canCreate()?`<button class="mini" style="background:none;color:var(--blue)" data-add="${p.id}|${k}">+ הוספה</button>`:''}</td>`}).join('')}</tr>`).join('')||`<tr><td colspan="7">עוד אין מדריכים. הוסיפו אותם בלשונית "צוות".</td></tr>`}
   </tbody></table></div><p class="meta">ירוק = בוצע · אדום = באיחור</p>`;
   $('wPrev').onclick=()=>{weekOff--;showWeek()};
-  if($('wSpecial')) $('wSpecial').onclick=()=>specialDayForm(ymd(from),showWeek);$('wNext').onclick=()=>{weekOff++;showWeek()};
+  if($('wSpecial')) $('wSpecial').onclick=()=>specialDayForm(ymd(from),showWeek);if($('wPub')) $('wPub').onclick=()=>{const bt=$('wPub');bt.textContent='לשלוח לכל המדריכים? לחצו שוב';bt.onclick=async()=>{bt.disabled=true;try{const n=await call('publish_week',{p_week:ymd(from)});toast('נשלח ל-'+n+' מדריכים ✔');bt.textContent='✔ נשלח'}catch(e){toast(e.message);bt.disabled=false}}};$('wNext').onclick=()=>{weekOff++;showWeek()};
   $('body').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openTask(+b.dataset.open,showWeek));
   $('body').querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const [id,day]=b.dataset.add.split('|');taskForm(null,{assigned_to:+id,day})});
 }
