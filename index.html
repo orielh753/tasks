@@ -256,7 +256,10 @@ async function showMine(week){
   $('body').innerHTML=html||'<p class="empty">אין משימות השבוע</p>';
   bindTasks($('body'),()=>showMine(week));
 }
-const shiftTag=s=>s.kind==='off'?'<span class="shift off">יום חופש</span>':`<span class="shift">משמרת ${s.start_time?.slice(0,5)||''}–${s.end_time?.slice(0,5)||''}</span>`;
+const DAYKINDS={off:'חופש',sick:'מחלה',comp:'חופש תמורת שישי',org:'פעילות ארגונית'};
+const shiftTag=s=>DAYKINDS[s.kind]?`<span class="shift off">${DAYKINDS[s.kind]}</span>`:`<span class="shift">משמרת ${s.start_time?.slice(0,5)||''}–${s.end_time?.slice(0,5)||''}</span>`;
+const quickDayBtns=()=>`<label>סימון מהיר ליום הזה</label><div class="acts" style="margin-top:4px">${Object.entries(DAYKINDS).map(([k,v])=>`<button class="b2" data-qk="${k}">${v}</button>`).join('')}</div>`;
+function bindQuick(sid,day,after){document.querySelectorAll('[data-qk]').forEach(b=>b.onclick=async()=>{try{await call('save_shift',{p_staff:+sid,p_day:day,p_kind:b.dataset.qk,p_start:null,p_end:null});closeSheet();toast('סומן: '+DAYKINDS[b.dataset.qk]);after()}catch(e){toast(e.message)}})}
 
 async function showAsked(){
   setPTitle(new Date().toLocaleDateString('he-IL'));
@@ -291,7 +294,8 @@ function staffOpts(sel,filter=()=>true,empty){return (empty?`<option value="">${
 function taskForm(t,pre={}){
   const due=t?new Date(t.due_at):null;
   const day=due?ymd(due):(pre.day||ymd(new Date())), time=due?hm(t.due_at):'09:00';
-  openSheet(`<h2>${t?'עריכת משימה':'משימה חדשה'}</h2>
+  const fromBoard=!t&&pre.assigned_to&&pre.day;
+  openSheet(`<h2>${t?'עריכת משימה':'משימה חדשה'}</h2>${fromBoard?`<p class="meta">${esc(staff.find(x=>x.id===pre.assigned_to)?.name)} · ${dayName(new Date(pre.day+'T12:00'))}</p>`+quickDayBtns()+'<hr style="border:0;border-top:1px solid var(--line);margin:14px 0 4px">':''}
    <label for="fT">מה צריך לעשות?</label><input id="fT" value="${esc(t?.title)}">
    <label for="fD">פרטים (לא חובה)</label><textarea id="fD">${esc(t?.details)}</textarea>
    <label for="fA">למי?</label><select id="fA">${staffOpts(t?.assigned_to??pre.assigned_to,s=>s.role==='instructor'||s.role==='requester')}</select>
@@ -299,6 +303,7 @@ function taskForm(t,pre={}){
    <div class="row"><div><label for="fDay">תאריך</label><input id="fDay" type="date" value="${day}"></div><div><label for="fTime">שעה</label><input id="fTime" type="time" value="${time}"></div></div>
    ${t?'':`<label><input type="checkbox" id="fRec" style="width:auto"> משימה שחוזרת כל שבוע</label><div id="fRecD" class="days" hidden>${DAYS.map((d,i)=>`<label><input type="checkbox" value="${i}">${d}</label>`).join('')}</div>`}
    <div class="acts"><button class="b1" id="fSave" style="flex:1">שמירה</button><button class="b2" id="fX">ביטול</button>${t?'<button class="b3" id="fDel">מחיקה</button>':''}</div>`);
+  if(fromBoard) bindQuick(pre.assigned_to,pre.day,render);
   if($('fRec')) $('fRec').onchange=()=>{$('fRecD').hidden=!$('fRec').checked};
   $('fX').onclick=closeSheet;
   $('fSave').onclick=async()=>{
@@ -411,24 +416,22 @@ async function showShifts(){
   const people=staff.filter(s=>s.role==='instructor');
   $('body').innerHTML=`<div class="acts" style="margin:0 0 10px;align-items:center"><button class="b2" id="sPrev">→ שבוע קודם</button><strong style="flex:1;text-align:center">${from.getDate()}/${from.getMonth()+1}</strong><button class="b2" id="sNext">שבוע הבא ←</button></div>
   <div class="grid"><table><thead><tr><th>מדריך/ה</th>${days.map(d=>`<th>${DAYS[d.getDay()]} ${d.getDate()}</th>`).join('')}</tr></thead><tbody>
-  ${people.map(p=>`<tr><td>${esc(p.name)}</td>${days.map(d=>{const k=ymd(d),s=shifts.find(x=>x.staff_id===p.id&&x.day===k);return `<td><button class="mini" data-sh="${p.id}|${k}">${s?shiftTag(s)+(s.id===null?'<br>🔁 קבועה':''):'—'}</button></td>`}).join('')}</tr>`).join('')||'<tr><td colspan="8">עוד אין מדריכים</td></tr>'}
-  </tbody></table></div><p class="meta">לחצו על משבצת כדי לקבוע משמרת או יום חופש · 🔁 = משמרת קבועה שחוזרת כל שבוע</p>${shifts.some(x=>x.kind==='shift'&&x.id!==null)?'<div class="acts"><button class="b1" id="sFix">🔁 להפוך את המשמרות בשבוע הזה לקבועות</button></div>':''}`;
-  if($('sFix')) $('sFix').onclick=()=>{$('sFix').textContent='בטוח? הן יחזרו כל שבוע. לחצו שוב';$('sFix').onclick=async()=>{$('sFix').disabled=true;try{for(const x of shifts.filter(x=>x.kind==='shift'&&x.id!==null&&people.some(p=>p.id===x.staff_id))) await call('save_fixed_shift',{p_staff:x.staff_id,p_day:x.day,p_start:x.start_time,p_end:x.end_time,p_active:true});toast('המשמרות קבועות מעכשיו')}catch(e){toast(e.message)}showShifts()}};
-  $('sPrev').onclick=()=>{shOff--;showShifts()};$('sNext').onclick=()=>{shOff++;showShifts()};
+  ${people.map(p=>`<tr><td>${esc(p.name)}</td>${days.map(d=>{const k=ymd(d),s=shifts.find(x=>x.staff_id===p.id&&x.day===k);return `<td><button class="mini" data-sh="${p.id}|${k}">${s?shiftTag(s):'—'}</button></td>`}).join('')}</tr>`).join('')||'<tr><td colspan="8">עוד אין מדריכים</td></tr>'}
+  </tbody></table></div><p class="meta">לחצו על משבצת כדי לקבוע משמרת או יום חופש. המשמרות הקבועות מתמלאות לבד בכל שבוע, ושינוי במשבצת משנה רק את היום הזה.</p>
+  <div class="acts noprint"><button class="b2" id="sTpl">📌 לקבוע את השבוע הזה כמשמרות הקבועות</button></div>`;
+  $('sPrev').onclick=()=>{shOff--;showShifts()};
+  $('sTpl').onclick=()=>{const b=$('sTpl');if(!b.dataset.ok){b.dataset.ok=1;b.textContent='בטוח? השבועות הבאים יתעדכנו לפי השבוע הזה. לחצו שוב';return}
+    call('save_shift_template',{p_week_start:ymd(from)}).then(()=>{toast('נשמר. מהשבוע הבא המשמרות יופיעו לבד');showShifts()}).catch(e=>toast(e.message))};$('sNext').onclick=()=>{shOff++;showShifts()};
   $('body').querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{
     const [sid,day]=b.dataset.sh.split('|'),s=shifts.find(x=>x.staff_id===+sid&&x.day===day);
     openSheet(`<h2>${esc(staff.find(x=>x.id===+sid)?.name)} · ${dayName(new Date(day+'T12:00'))}</h2>
-      <label for="sK">מה ביום הזה?</label><select id="sK"><option value="fixed" ${s?.id===null?'selected':''}>🔁 משמרת קבועה, כל שבוע מהיום הזה</option><option value="shift" ${s?.kind!=='off'&&s?.id!==null?'selected':''}>משמרת רק ביום הזה</option><option value="off" ${s?.kind==='off'?'selected':''}>יום חופש רק ביום הזה</option><option value="">אין משמרת ביום הזה</option>${s?.id===null?'<option value="stop">ביטול המשמרת הקבועה, מהיום הזה והלאה</option>':''}</select>
+      ${quickDayBtns()}
+      <label for="sK">או משמרת רגילה</label><select id="sK"><option value="shift" ${!DAYKINDS[s?.kind]?'selected':''}>משמרת</option>${Object.entries(DAYKINDS).map(([k,v])=>`<option value="${k}" ${s?.kind===k?'selected':''}>${v}</option>`).join('')}<option value="">כלום (ניקוי)</option></select>
       <div class="row"><div><label for="sS">התחלה</label><input id="sS" type="time" value="${s?.start_time?.slice(0,5)||'08:00'}"></div><div><label for="sE">סיום</label><input id="sE" type="time" value="${s?.end_time?.slice(0,5)||'16:00'}"></div></div>
       <div class="acts"><button class="b1" id="sSave" style="flex:1">שמירה</button><button class="b2" id="sX">ביטול</button></div>`);
     $('sX').onclick=closeSheet;
-    $('sSave').onclick=async()=>{const k=$('sK').value,t=k==='shift'||k==='fixed',a=t?$('sS').value:null,b=t?$('sE').value:null;
-      if(t&&(!a||!b)) return toast('בחרו שעות');
-      try{
-        if(k==='fixed'||k==='stop') await call('save_fixed_shift',{p_staff:+sid,p_day:day,p_start:a,p_end:b,p_active:k==='fixed'});
-        else await call('save_shift',{p_staff:+sid,p_day:day,p_kind:k,p_start:a,p_end:b});
-        closeSheet();toast('נשמר');showShifts();
-      }catch(e){toast(e.message)}};
+    bindQuick(sid,day,showShifts);
+    $('sSave').onclick=async()=>{const k=$('sK').value;await call('save_shift',{p_staff:+sid,p_day:day,p_kind:k,p_start:k==='shift'?$('sS').value:null,p_end:k==='shift'?$('sE').value:null});closeSheet();toast('נשמר');showShifts()};
   });
 }
 
@@ -473,32 +476,12 @@ function resForm(r){
   if($('rDel')) $('rDel').onclick=()=>{$('rDel').textContent='בטוח? לחצו שוב';$('rDel').onclick=async()=>{await call('save_resident',{p_res_id:r.id,p_name:null,p_details:null,p_delete:true});closeSheet();showResidents()}};
 }
 
-/* ---------- צליל ---------- */
-let actx=null,lastN=null;
-document.addEventListener('pointerdown',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume()}catch(e){}},true);
-function chime(){
-  try{
-    if(!actx||actx.state!=='running') return;
-    [[880,0],[1175,.18],[1568,.36]].forEach(([f,at])=>{const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime+at;
-      o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.4,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.5);
-      o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.55)});
-  }catch(e){}
-}
-async function testSound(){
-  chime();
-  if(!('Notification' in window)||Notification.permission!=='granted') return toast('קודם צריך להפעיל התראות בפעמון');
-  try{const reg=await navigator.serviceWorker.ready;await reg.showNotification('בדיקת צליל',{body:'כך תישמע התראה על משימה חדשה',icon:'icon.svg',dir:'rtl',lang:'he',silent:false})}catch(e){toast('הבדיקה לא הצליחה')}
-}
-
 /* ---------- התראות ---------- */
 async function pollNotifs(){
   if(!me) return;
   try{
     notifs=await call('get_notifications');
     const unread=notifs.filter(n=>!n.read_at);
-    const newest=Math.max(0,...notifs.map(n=>+new Date(n.created_at)));
-    if(lastN!==null&&newest>lastN&&!document.hidden) chime();
-    lastN=newest;
     $('cnt').hidden=!unread.length;$('cnt').textContent=unread.length;
   }catch(e){}
   clearTimeout(pollNotifs._h);pollNotifs._h=setTimeout(pollNotifs,60000);
@@ -539,13 +522,11 @@ $('menu').onclick=()=>{
   openSheet(`<h2>${esc(me.name)}</h2><p class="meta">${ROLES[me.role]}</p>
    <label for="cp">החלפת קוד אישי</label><input id="cp" inputmode="numeric" type="password" autocomplete="new-password">
    <div class="acts"><button class="b1" id="cpS">שמירת קוד</button></div>
-   <h3>צליל להתראות</h3><div class="acts" style="margin-top:0"><button class="b2" id="snd">🔊 בדיקת צליל</button></div>
-   <p class="meta">לא שומעים? בדקו שהטלפון לא על שקט, ושבהגדרות הטלפון ההתראות של האפליקציה מופעלות עם צליל.</p>
    <h3>הוספה למסך הבית</h3><p class="meta">אייפון: לחצו על כפתור השיתוף ואז "הוסף למסך הבית".<br>אנדרואיד: תפריט ⋮ ואז "הוסף למסך הבית".</p>
    <div class="acts"><button class="b3" id="out">יציאה</button><button class="b2" id="mX" style="flex:1">סגירה</button></div>`);
-  $('mX').onclick=closeSheet;$('snd').onclick=testSound;
+  $('mX').onclick=closeSheet;
   $('cpS').onclick=async()=>{const n=$('cp').value;try{await call('change_pin',{p_new:n});pin=n;store.set('tm_login',{id:me.id,pin:n});toast('הקוד הוחלף');closeSheet()}catch(e){toast(e.message)}};
-  $('out').onclick=()=>{store.set('tm_login',null);me=null;lastN=null;closeSheet();showLogin()};
+  $('out').onclick=()=>{store.set('tm_login',null);me=null;closeSheet();showLogin()};
 };
 
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
