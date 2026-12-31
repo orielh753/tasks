@@ -257,7 +257,25 @@ async function showMine(week){
   bindTasks($('body'),()=>showMine(week));
 }
 const DAYKINDS={off:'חופש',sick:'מחלה',comp:'חופש תמורת שישי',org:'פעילות ארגונית'};
-const shiftTag=s=>DAYKINDS[s.kind]?`<span class="shift off">${DAYKINDS[s.kind]}</span>`:`<span class="shift">משמרת ${s.start_time?.slice(0,5)||''}–${s.end_time?.slice(0,5)||''}</span>`;
+const shiftTag=s=>s.kind==='holiday'?`<span class="shift off">🎉 ${esc(s.note||'יום מיוחד')}</span>`:DAYKINDS[s.kind]?`<span class="shift off">${DAYKINDS[s.kind]}</span>`:`<span class="shift">משמרת ${s.start_time?.slice(0,5)||''}–${s.end_time?.slice(0,5)||''}</span>`+(s.note?`<br><span class="shift" style="background:#fff3c4;color:#7a5600">⭐ ${esc(s.note)}</span>`:'');
+function specialDayForm(day,after){
+  const ins=staff.filter(x=>x.role==='instructor');
+  openSheet(`<h2>🎉 יום מיוחד / חג</h2>
+   <p class="meta">כל המדריכים יקבלו את היום הזה בלוח, חוץ ממי שמסומן כתורן.</p>
+   <label for="spD">תאריך</label><input id="spD" type="date" value="${day}">
+   <label for="spN">שם היום (למשל: יום המשפחה, פורים)</label><input id="spN">
+   <label>מי התורן/ית באותו יום?</label>
+   <div class="days">${ins.map(x=>`<label><input type="checkbox" value="${x.id}">${esc(x.name)}</label>`).join('')}</div>
+   <p class="meta">לתורן נשארת משמרת, ואפשר לתת לו משימות לאותו יום דרך "+ הוספה" בלוח.</p>
+   <div class="acts"><button class="b1" id="spGo" style="flex:1">החלה על כל המדריכים</button><button class="b2" id="spX">ביטול</button></div>
+   <div class="acts"><button class="b3" id="spDel">ביטול יום מיוחד בתאריך הזה</button></div>`);
+  $('spX').onclick=closeSheet;
+  const go=async name=>{const d=$('spD').value;if(!d)return toast('בחרו תאריך');
+    const duty=[...document.querySelectorAll('#sheetIn .days input:checked')].map(i=>+i.value);
+    try{await call('set_special_day',{p_day:d,p_name:name,p_duty:duty});closeSheet();toast(name?'היום סומן לכל המדריכים':'היום המיוחד בוטל');after()}catch(e){toast(e.message)}};
+  $('spGo').onclick=()=>{const n=$('spN').value.trim();if(!n)return toast('כתבו את שם היום');go(n)};
+  $('spDel').onclick=()=>{$('spDel').textContent='בטוח? המשמרות הרגילות יחזרו. לחצו שוב';$('spDel').onclick=()=>go('')};
+}
 const quickDayBtns=()=>`<label>סימון מהיר ליום הזה</label><div class="acts" style="margin-top:4px">${Object.entries(DAYKINDS).map(([k,v])=>`<button class="b2" data-qk="${k}">${v}</button>`).join('')}</div>`;
 function bindQuick(sid,day,after){document.querySelectorAll('[data-qk]').forEach(b=>b.onclick=async()=>{try{await call('save_shift',{p_staff:+sid,p_day:day,p_kind:b.dataset.qk,p_start:null,p_end:null});closeSheet();toast('סומן: '+DAYKINDS[b.dataset.qk]);after()}catch(e){toast(e.message)}})}
 
@@ -279,12 +297,13 @@ async function showWeek(){
   cache=tasks;
   const people=staff.filter(s=>s.role==='instructor');
   const days=[];for(let d=new Date(from);d<=to;d=addD(d,1))days.push(new Date(d));
-  $('body').innerHTML=`<div class="acts" style="margin:0 0 10px;align-items:center"><button class="b2" id="wPrev">→ שבוע קודם</button><strong style="flex:1;text-align:center">${from.getDate()}/${from.getMonth()+1} – ${to.getDate()}/${to.getMonth()+1}</strong><button class="b2" id="wNext">שבוע הבא ←</button></div>
+  $('body').innerHTML=`<div class="acts" style="margin:0 0 10px;align-items:center"><button class="b2" id="wPrev">→ שבוע קודם</button><strong style="flex:1;text-align:center">${from.getDate()}/${from.getMonth()+1} – ${to.getDate()}/${to.getMonth()+1}</strong><button class="b2" id="wNext">שבוע הבא ←</button></div>${canCreate()?'<div class="acts noprint" style="margin:0 0 10px"><button class="b2" id="wSpecial">🎉 יום מיוחד / חג</button></div>':''}
   <div class="grid"><table><thead><tr><th>מדריך/ה</th>${days.map(d=>`<th>${DAYS[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}</th>`).join('')}</tr></thead><tbody>
   ${people.map(p=>`<tr><td>${esc(p.name)}</td>${days.map(d=>{const k=ymd(d),sh=shifts.find(s=>s.staff_id===p.id&&s.day===k);
     return `<td>${sh?shiftTag(sh)+'<br>':''}${tasks.filter(t=>t.assigned_to===p.id&&t.due_at&&ymd(new Date(t.due_at))===k).map(t=>`<button class="mini ${t.done_at?'done':isLate(t)?'late':''}" data-open="${t.id}">${hm(t.due_at)} ${esc(t.title)}</button>`).join('')}${canCreate()?`<button class="mini" style="background:none;color:var(--blue)" data-add="${p.id}|${k}">+ הוספה</button>`:''}</td>`}).join('')}</tr>`).join('')||`<tr><td colspan="7">עוד אין מדריכים. הוסיפו אותם בלשונית "צוות".</td></tr>`}
   </tbody></table></div><p class="meta">ירוק = בוצע · אדום = באיחור</p>`;
-  $('wPrev').onclick=()=>{weekOff--;showWeek()};$('wNext').onclick=()=>{weekOff++;showWeek()};
+  $('wPrev').onclick=()=>{weekOff--;showWeek()};
+  if($('wSpecial')) $('wSpecial').onclick=()=>specialDayForm(ymd(from),showWeek);$('wNext').onclick=()=>{weekOff++;showWeek()};
   $('body').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openTask(+b.dataset.open,showWeek));
   $('body').querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const [id,day]=b.dataset.add.split('|');taskForm(null,{assigned_to:+id,day})});
 }
@@ -418,8 +437,9 @@ async function showShifts(){
   <div class="grid"><table><thead><tr><th>מדריך/ה</th>${days.map(d=>`<th>${DAYS[d.getDay()]} ${d.getDate()}</th>`).join('')}</tr></thead><tbody>
   ${people.map(p=>`<tr><td>${esc(p.name)}</td>${days.map(d=>{const k=ymd(d),s=shifts.find(x=>x.staff_id===p.id&&x.day===k);return `<td><button class="mini" data-sh="${p.id}|${k}">${s?shiftTag(s):'—'}</button></td>`}).join('')}</tr>`).join('')||'<tr><td colspan="8">עוד אין מדריכים</td></tr>'}
   </tbody></table></div><p class="meta">לחצו על משבצת כדי לקבוע משמרת או יום חופש. המשמרות הקבועות מתמלאות לבד בכל שבוע, ושינוי במשבצת משנה רק את היום הזה.</p>
-  <div class="acts noprint"><button class="b2" id="sTpl">📌 לקבוע את השבוע הזה כמשמרות הקבועות</button></div>`;
+  <div class="acts noprint"><button class="b2" id="sSpecial">🎉 יום מיוחד / חג</button><button class="b2" id="sTpl">📌 לקבוע את השבוע הזה כמשמרות הקבועות</button></div>`;
   $('sPrev').onclick=()=>{shOff--;showShifts()};
+  $('sSpecial').onclick=()=>specialDayForm(ymd(from),showShifts);
   $('sTpl').onclick=()=>{const b=$('sTpl');if(!b.dataset.ok){b.dataset.ok=1;b.textContent='בטוח? השבועות הבאים יתעדכנו לפי השבוע הזה. לחצו שוב';return}
     call('save_shift_template',{p_week_start:ymd(from)}).then(()=>{toast('נשמר. מהשבוע הבא המשמרות יופיעו לבד');showShifts()}).catch(e=>toast(e.message))};$('sNext').onclick=()=>{shOff++;showShifts()};
   $('body').querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{
