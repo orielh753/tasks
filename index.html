@@ -212,7 +212,7 @@ function render(){
   const top=(me.role==='instructor')
     ? `<div class="big"><button class="${view==='today'?'b1':'b2'}" data-v="today">משימות היום</button><button class="${view==='myweek'?'b1':'b2'}" data-v="myweek">כל השבוע</button></div><div class="tabs"><button data-v="sent" class="${view==='sent'?'on':''}">משימות ששלחתי</button></div>`
     : `<div class="tabs">${tabs.map(([k,n])=>`<button data-v="${k}" class="${k===view?'on':''}">${n}</button>`).join('')}</div>`;
-  $('app').innerHTML=pushBanner()+top+`<div class="acts" style="margin:0 0 12px">${canCreate()?'<button class="b1" id="newTask">+ משימה חדשה (לוח)</button>':''}<button class="${canCreate()?'b2':'b1'}" id="sendTask">+ שליחת משימה לאיש צוות</button>${PRINTABLE[view]?'<button class="b2" id="saveBtn">💾 שמירה</button><button class="b2" id="printBtn">🖨️ הדפסה</button>':''}</div>`+`<h2 class="ponly" id="ptitle"></h2><div id="body"><p class="empty">טוען…</p></div>`;
+  $('app').innerHTML=pushBanner()+top+`<div class="acts" style="margin:0 0 12px">${canCreate()?'<button class="b1" id="newTask">+ משימה חדשה (לוח)</button>':''}<button class="${canCreate()?'b2':'b1'}" id="sendTask">+ שליחת משימה לאיש צוות</button>${PRINTABLE[view]&&((view!=='week'&&view!=='shifts')||canCreate())?'<button class="b2" id="saveBtn">💾 שמירה</button><button class="b2" id="printBtn">🖨️ הדפסה</button>':''}</div>`+`<h2 class="ponly" id="ptitle"></h2><div id="body"><p class="empty">טוען…</p></div>`;
   $('app').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;store.set('tm_view_'+me.role,view);render()});
   if($('newTask')) $('newTask').onclick=()=>taskForm();
   $('sendTask').onclick=()=>sendForm();
@@ -274,7 +274,7 @@ async function showWeek(){
   setPTitle(`${from.getDate()}/${from.getMonth()+1} – ${to.getDate()}/${to.getMonth()+1}`);
   const [tasks,shifts]=await Promise.all([call('get_tasks',{p_from:ymd(from),p_to:ymd(addD(from,6))}),call('get_shifts',{p_from:ymd(from),p_to:ymd(addD(from,6))})]);
   cache=tasks;
-  const people=staff.filter(s=>s.role==='instructor'||tasks.some(t=>t.assigned_to===s.id));
+  const people=staff.filter(s=>s.role==='instructor');
   const days=[];for(let d=new Date(from);d<=to;d=addD(d,1))days.push(new Date(d));
   $('body').innerHTML=`<div class="acts" style="margin:0 0 10px;align-items:center"><button class="b2" id="wPrev">→ שבוע קודם</button><strong style="flex:1;text-align:center">${from.getDate()}/${from.getMonth()+1} – ${to.getDate()}/${to.getMonth()+1}</strong><button class="b2" id="wNext">שבוע הבא ←</button></div>
   <div class="grid"><table><thead><tr><th>מדריך/ה</th>${days.map(d=>`<th>${DAYS[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}</th>`).join('')}</tr></thead><tbody>
