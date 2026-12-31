@@ -72,6 +72,38 @@ audio{width:100%;margin-top:6px}
 .notif{padding:10px 0;border-bottom:1px solid var(--line)}
 .notif.new{font-weight:700}
 .rec{background:var(--late);color:#fff}
+.ponly{display:none}
+body.pm{background:#fff;font-size:12px}
+body.pm header,body.pm .tabs,body.pm .acts,body.pm .big,body.pm #sheet,body.pm #toast,body.pm .noprint,body.pm button.mini[data-add],body.pm #pushOn{display:none!important}
+body.pm .card:has(#pushOn){display:none!important}
+body.pm .ponly{display:block;margin:0 0 10px;font-size:18px}
+body.pm main{padding:0;max-width:none}
+body.pm .card{break-inside:avoid;border:1px solid #999;padding:8px;margin-bottom:6px}
+body.pm .grid{overflow:visible;border:0}
+body.pm .grid table{min-width:0;font-size:11px}
+body.pm .grid th{background:#ddd!important;color:#000!important}
+body.pm .grid th,body.pm .grid td{border:1px solid #999}
+body.pm .mini{background:none!important;border:0;padding:2px 0}
+body.pm .mini.done{text-decoration:line-through}
+body.pm .task .chk{width:22px;height:22px;font-size:14px;border:2px solid #666;color:#000}
+body.pm .day h3{margin:10px 0 6px}
+body.pm .ponly{display:block}
+@media print{
+  body{background:#fff;font-size:12px}
+  header,.tabs,.acts,.big,#sheet,#toast,.noprint,button.mini[data-add],#pushOn{display:none!important}
+  .card:has(#pushOn){display:none!important}
+  .ponly{display:block;margin:0 0 10px;font-size:18px}
+  main{padding:0;max-width:none}
+  .card{break-inside:avoid;border:1px solid #999;padding:8px;margin-bottom:6px}
+  .grid{overflow:visible;border:0}
+  .grid table{min-width:0;font-size:11px}
+  .grid th{background:#ddd!important;color:#000!important}
+  .grid th,.grid td{border:1px solid #999}
+  .mini{background:none!important;border:0;padding:2px 0}
+  .mini.done{text-decoration:line-through}
+  .task .chk{width:22px;height:22px;font-size:14px;border:2px solid #666;color:#000}
+  .day h3{margin:10px 0 6px}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -155,16 +187,37 @@ function tabsFor(){
   if(canCreate()) t.push(['residents','תיקי דיירים']);
   return t;
 }
+const PRINTABLE={today:'משימות היום',myweek:'משימות השבוע',week:'לוח שבועי למדריכים',sent:'משימות ששלחתי',asked:'משימות שביקשתי',shifts:'משמרות'};
+function setPTitle(extra){const e=$('ptitle');if(e)e.textContent=me.name+' · '+(PRINTABLE[view]||'')+(extra?' · '+extra:'')}
+function doPrint(){
+  let st=$('pgsize'); if(!st){st=document.createElement('style');st.id='pgsize';document.head.appendChild(st)}
+  st.textContent=(view==='week'||view==='shifts')?'@page{size:A4 landscape;margin:10mm}':'@page{size:A4 portrait;margin:12mm}';
+  if(!$('ptitle').textContent) setPTitle(new Date().toLocaleDateString('he-IL'));
+  try{window.print()}catch(e){toast('ההדפסה לא נתמכת בדפדפן הזה')}
+}
+function loadPdfLib(){return window.html2pdf?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
+async function doSave(){
+  if(!$('ptitle').textContent) setPTitle(new Date().toLocaleDateString('he-IL'));
+  toast('מכין קובץ…');
+  try{await loadPdfLib()}catch(e){return toast('אין חיבור, נסו שוב')}
+  const wide=view==='week'||view==='shifts', name=$('ptitle').textContent.replace(/[\\/:*?"<>|]/g,'-')+'.pdf';
+  document.body.classList.add('pm');
+  try{await html2pdf().set({margin:8,filename:name,image:{type:'jpeg',quality:0.95},html2canvas:{scale:2,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:wide?'landscape':'portrait'},pagebreak:{mode:['css','legacy'],avoid:'.card'}}).from($('app')).save();toast('הקובץ נשמר')}
+  catch(e){toast('השמירה נכשלה')}
+  finally{document.body.classList.remove('pm')}
+}
 function render(){
   const tabs=tabsFor();
   if(!tabs.some(t=>t[0]===view)) view=tabs[0][0];
   const top=(me.role==='instructor')
     ? `<div class="big"><button class="${view==='today'?'b1':'b2'}" data-v="today">משימות היום</button><button class="${view==='myweek'?'b1':'b2'}" data-v="myweek">כל השבוע</button></div><div class="tabs"><button data-v="sent" class="${view==='sent'?'on':''}">משימות ששלחתי</button></div>`
     : `<div class="tabs">${tabs.map(([k,n])=>`<button data-v="${k}" class="${k===view?'on':''}">${n}</button>`).join('')}</div>`;
-  $('app').innerHTML=pushBanner()+top+`<div class="acts" style="margin:0 0 12px">${canCreate()?'<button class="b1" id="newTask">+ משימה חדשה (לוח)</button>':''}<button class="${canCreate()?'b2':'b1'}" id="sendTask">+ שליחת משימה לאיש צוות</button></div>`+'<div id="body"><p class="empty">טוען…</p></div>';
+  $('app').innerHTML=pushBanner()+top+`<div class="acts" style="margin:0 0 12px">${canCreate()?'<button class="b1" id="newTask">+ משימה חדשה (לוח)</button>':''}<button class="${canCreate()?'b2':'b1'}" id="sendTask">+ שליחת משימה לאיש צוות</button>${PRINTABLE[view]?'<button class="b2" id="saveBtn">💾 שמירה</button><button class="b2" id="printBtn">🖨️ הדפסה</button>':''}</div>`+`<h2 class="ponly" id="ptitle"></h2><div id="body"><p class="empty">טוען…</p></div>`;
   $('app').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;store.set('tm_view_'+me.role,view);render()});
   if($('newTask')) $('newTask').onclick=()=>taskForm();
   $('sendTask').onclick=()=>sendForm();
+  if($('printBtn')) $('printBtn').onclick=doPrint;
+  if($('saveBtn')) $('saveBtn').onclick=doSave;
   if($('pushOn')) $('pushOn').onclick=async()=>{const ok=await enablePush(true);toast(ok?'מעולה, התראות פעילות':'ההתראות לא הופעלו');render()};
   ({today:()=>showMine(0),sent:showSent,myweek:()=>showMine(1),week:showWeek,asked:showAsked,recurring:showRecurring,shifts:showShifts,staff:showStaff,residents:showResidents})[view]();
 }
@@ -190,6 +243,7 @@ function bindTasks(root,reload){
 }
 async function showMine(week){
   const from=week?weekStart():today(), to=week?addD(weekStart(),6):today();
+  setPTitle(week?`${from.getDate()}/${from.getMonth()+1} – ${to.getDate()}/${to.getMonth()+1}`:dayName(from));
   const [tasks,shifts]=await Promise.all([call('get_tasks',{p_from:ymd(from),p_to:ymd(to),p_only_mine:true}),call('get_shifts',{p_from:ymd(from),p_to:ymd(to)})]);
   cache=tasks;
   const open=tasks.filter(t=>!t.due_at);
@@ -205,6 +259,7 @@ async function showMine(week){
 const shiftTag=s=>s.kind==='off'?'<span class="shift off">יום חופש</span>':`<span class="shift">משמרת ${s.start_time?.slice(0,5)||''}–${s.end_time?.slice(0,5)||''}</span>`;
 
 async function showAsked(){
+  setPTitle(new Date().toLocaleDateString('he-IL'));
   const from=addD(weekStart(),-7), to=addD(weekStart(),13);
   const tasks=(await call('get_tasks',{p_from:ymd(from),p_to:ymd(to),p_only_mine:false})).filter(t=>t.requested_by===me.id);
   cache=tasks;
@@ -216,6 +271,7 @@ async function showAsked(){
 let weekOff=0;
 async function showWeek(){
   const from=addD(weekStart(),weekOff*7), to=addD(from,5);
+  setPTitle(`${from.getDate()}/${from.getMonth()+1} – ${to.getDate()}/${to.getMonth()+1}`);
   const [tasks,shifts]=await Promise.all([call('get_tasks',{p_from:ymd(from),p_to:ymd(addD(from,6))}),call('get_shifts',{p_from:ymd(from),p_to:ymd(addD(from,6))})]);
   cache=tasks;
   const people=staff.filter(s=>s.role==='instructor'||tasks.some(t=>t.assigned_to===s.id));
@@ -284,6 +340,7 @@ function sendForm(){
   };
 }
 async function showSent(){
+  setPTitle(new Date().toLocaleDateString('he-IL'));
   const list=await call('get_sent');
   cache=list.map(t=>({...t,created_by:me.id,created_name:me.name}));
   $('body').innerHTML=list.length?cache.map(t=>`<div class="card task ${t.done_at?'done':''}" data-open="${t.id}">
@@ -349,6 +406,7 @@ async function showRecurring(){
 let shOff=0;
 async function showShifts(){
   const from=addD(weekStart(),shOff*7), days=[...Array(7)].map((_,i)=>addD(from,i));
+  setPTitle(`${from.getDate()}/${from.getMonth()+1} – ${days[6].getDate()}/${days[6].getMonth()+1}`);
   const shifts=await call('get_shifts',{p_from:ymd(from),p_to:ymd(days[6])});
   const people=staff.filter(s=>s.role==='instructor');
   $('body').innerHTML=`<div class="acts" style="margin:0 0 10px;align-items:center"><button class="b2" id="sPrev">→ שבוע קודם</button><strong style="flex:1;text-align:center">${from.getDate()}/${from.getMonth()+1}</strong><button class="b2" id="sNext">שבוע הבא ←</button></div>
